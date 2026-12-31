@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src 'self' data: file:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Ahad Parvaiz">
+<title>PacketSift | Network Traffic Triage Tool</title>
+<link rel="icon" id="fav" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230a7685'/%3E%3Cpath d='M9 13h22M9 20h14M9 27h9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='28' cy='26' r='5' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site"><div class="wrap bar-in">
+  <div class="brandbox">
+    <span class="mark">
+      <img id="logo" src="logo.png" alt="PacketSift logo" width="40" height="40">
+      <svg id="mark-fb" hidden width="40" height="40" viewBox="0 0 40 40" role="img" aria-label="PacketSift logo"><rect width="40" height="40" rx="10"/><path d="M9 13h22M9 20h14M9 27h9" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="26" r="5" stroke-width="3"/></svg>
+    </span>
+    <span class="brand"><strong>PacketSift</strong><span>Network Traffic Triage Tool</span></span>
+  </div>
+  <div class="bar-end"><span class="pill">Stays on your device</span><button type="button" id="theme" class="ghost">Light mode</button></div>
+</div></header>
+
+<main class="wrap">
+<section class="hero" aria-labelledby="h-hero">
+  <div class="hero-text">
+    <h1 id="h-hero">Find the traffic that deserves a second look</h1>
+    <p class="lead">Load a Wireshark capture and get a plain-English list of what looks unusual, why it could matter, and what to check next. Unusual does not mean malicious. It means someone should look.</p>
+    <p class="privacy" role="note">Your packet capture data is analysed locally in your browser and is not uploaded anywhere.</p>
+  </div>
+  <div class="hero-load">
+    <label class="drop" id="drop" for="file">
+      <span class="big">Upload Wireshark CSV</span>
+      <span class="small">Drop your file here, or click to browse</span>
+      <input type="file" id="file" accept=".csv,text/csv">
+    </label>
+    <div id="status" class="status" role="status" aria-live="polite">Waiting for the page script to start. If this message never changes, script.js did not load: keep it in the same folder as index.html.</div>
+  </div>
+</section>
+
+<section class="demos" aria-labelledby="h-demo">
+  <h2 id="h-demo">No capture handy? Try a demo</h2>
+  <div class="demo-row">
+    <button type="button" id="b-normal"><strong>Load Normal Sample</strong><span>Everyday traffic. Expect no alerts.</span></button>
+    <button type="button" id="b-high"><strong>Load Suspicious Sample</strong><span>One host sends far more than the rest.</span></button>
+    <button type="button" id="b-mixed"><strong>Load Mixed SOC Lab</strong><span>A bit of everything, like a real shift.</span></button>
+  </div>
+</section>
+
+<ol class="steps" aria-label="How it works">
+  <li><strong>Capture</strong><span>Record traffic in Wireshark, only on networks you own or are allowed to monitor.</span></li>
+  <li><strong>Export</strong><span>Save the packet list as a CSV file.</span></li>
+  <li><strong>Upload</strong><span>Drop it above and read the report.</span></li>
+</ol>
+<details class="plain"><summary>Exact steps to export from Wireshark</summary>
+  <ol>
+    <li>Open Wireshark.</li>
+    <li>Capture traffic in an authorised environment.</li>
+    <li>Stop the capture.</li>
+    <li>Choose File, Export Packet Dissections, As CSV, and save the packet list.</li>
+    <li>Upload the CSV here.</li>
+  </ol>
+</details>
+<p class="notice" role="note">Educational network triage tool. Alerts indicate activity worth investigating and do not prove malicious behaviour. Only analyse traffic from systems and networks you own or are authorised to monitor.</p>
+
+<div id="results" hidden>
+  <section aria-labelledby="h-over">
+    <div class="head"><h2 id="h-over">What this capture shows</h2><span id="demo" class="badge demo" hidden>Demo Data</span></div>
+    <div id="verdict" class="verdict" role="status"></div>
+    <div class="cards" id="cards"></div>
+    <div class="cols">
+      <div><h3>Busiest source hosts</h3><div id="topsrc" class="bars"></div></div>
+      <div><h3>Most contacted destinations</h3><div id="topdst" class="bars"></div></div>
+      <div><h3>Protocols</h3><div id="protos" class="bars"></div></div>
+    </div>
+    <details class="plain"><summary>How the investigation score was worked out</summary><div id="score" class="score"></div></details>
+  </section>
+
+  <section aria-labelledby="h-alerts">
+    <div class="head"><h2 id="h-alerts">Things worth a look</h2></div>
+    <p class="callout">Detection tells an analyst where to look. Investigation determines what actually happened.</p>
+    <details class="plain"><summary>Change the limits</summary>
+      <p class="note">These numbers are educational defaults, not universal security thresholds. Thresholds should be adjusted based on the environment. A busy server may legitimately generate thousands of packets, while the same activity from another endpoint might deserve investigation.</p>
+      <div class="grid" id="settings"></div>
+      <button type="button" id="reset" class="ghost">Reset Defaults</button>
+    </details>
+    <div class="filters" role="group" aria-label="Filters">
+      <label>Source<select id="f-src"></select></label>
+      <label>Destination<select id="f-dst"></select></label>
+      <label>Protocol<select id="f-proto"></select></label>
+      <label>Severity<select id="f-sev"></select></label>
+      <label>Search<input type="search" id="f-q" placeholder="host, protocol or text"></label>
+    </div>
+    <p id="count" class="note" aria-live="polite"></p>
+    <div id="alerts"></div>
+  </section>
+
+  <section aria-labelledby="h-pk">
+    <details class="plain"><summary id="h-pk">Browse the packets behind the report</summary>
+      <div class="scroll"><table><caption class="sr">First 200 packets matching the filters</caption>
+        <thead><tr><th scope="col">No.</th><th scope="col">Source</th><th scope="col">Destination</th><th scope="col">Protocol</th><th scope="col">Length</th><th scope="col">Info</th></tr></thead>
+        <tbody id="pkts"></tbody></table></div>
+    </details>
+  </section>
+</div>
+
+<section class="think" aria-labelledby="h-think">
+  <h2 id="h-think">How to Think Like an Analyst</h2>
+  <ol>
+    <li>Observe unusual behaviour.</li>
+    <li>Identify the source and destination.</li>
+    <li>Determine which protocol is involved.</li>
+    <li>Establish whether the activity is expected.</li>
+    <li>Look for supporting indicators.</li>
+    <li>Correlate with other security telemetry.</li>
+    <li>Decide whether further investigation is required.</li>
+  </ol>
+  <p class="callout">An anomaly is a starting point for investigation, not proof of compromise.</p>
+</section>
+</main>
+<footer class="wrap"><p><strong>PacketSift</strong> was designed and built by <strong>Ahad Parvaiz</strong>.</p><p>Version 1. No analytics, cookies, tracking or network requests.</p></footer>
+<script src="script.js"></script>
+</body>
+</html>
